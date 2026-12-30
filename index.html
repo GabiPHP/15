@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="15 Puzzle">
+<link rel="apple-touch-icon" href="icon.png">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px -apple-system,sans-serif}[hidden]{display:none!important}</style>
+<title>15 Puzzle</title>
+<meta name="claude:search" content="A 15 puzzle sliding tile game for phones with board sizes 3x3 to 7x7. Tap or swipe tiles, race the timer, and see time, moves and TPS. Includes highscores, statistics and color themes.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: top bar, size picker, 3 readouts, square board filling the middle, long scramble button */
+:root{--bg:#10141f;--panel:#1b2233;--ink:#eef2fb;--mute:#8e99b3;--tile:#4f7cff;--tileink:#fff;--accent:#ffb443;--accentink:#1d1300;color-scheme:dark;
+ --font:"Space Grotesk",system-ui,-apple-system,sans-serif}
+:root[data-skin="paper"]{--bg:#eef0f3;--panel:#fff;--ink:#1c222b;--mute:#636d7c;--tile:#2f3947;--tileink:#fff;--accent:#d9480f;--accentink:#fff;color-scheme:light}
+:root[data-skin="neon"]{--bg:#07060d;--panel:#15111f;--ink:#f4efff;--mute:#9a8fb5;--tile:#ff2bd6;--tileink:#14001a;--accent:#2bf5d0;--accentink:#00241d;color-scheme:dark}
+:root[data-skin="forest"]{--bg:#10201a;--panel:#1a3028;--ink:#ebf5ec;--mute:#90ab9a;--tile:#8fc766;--tileink:#0f2408;--accent:#f0c95a;--accentink:#2a1e00;color-scheme:dark}
+:root[data-skin="ocean"]{--bg:#062a3a;--panel:#0d3d52;--ink:#e6fbff;--mute:#86b7c4;--tile:#22c1c3;--tileink:#012a2e;--accent:#ff8a70;--accentink:#2b0800;color-scheme:dark}
+:root[data-skin="candy"]{--bg:#fdeaf1;--panel:#fff;--ink:#44182d;--mute:#95627a;--tile:#e8447e;--tileink:#fff;--accent:#6c4cd9;--accentink:#fff;color-scheme:light}
+:root[data-skin="wood"]{--bg:#2b1d14;--panel:#3d2a1d;--ink:#f8ecdd;--mute:#bda085;--tile:#d9a566;--tileink:#3a2108;--accent:#f4e0b9;--accentink:#3a2108;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-user-select:none;user-select:none}
+#app{height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:var(--ink);background:var(--panel);border:0;border-radius:10px;padding:10px;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.row button[aria-pressed="true"]{background:var(--accent);color:var(--accentink);font-weight:700}
+.read{background:var(--panel);border-radius:12px;padding:8px;text-align:center}
+.read span{display:block;font-size:12px;color:var(--mute)}
+.read b{font-size:24px;font-variant-numeric:tabular-nums}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#board{position:relative;background:var(--panel);border-radius:12px;touch-action:none}
+.tile{position:absolute;left:0;top:0;padding:2px}
+.tile div{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--tile);color:var(--tileink);border-radius:14%;font-weight:700;font-variant-numeric:tabular-nums}
+.anim .tile{transition:transform .09s ease-out}
+#msg{text-align:center;height:18px;color:var(--accent);font-weight:700}
+#scramble{width:100%;padding:20px;font-size:20px;font-weight:700;background:var(--accent);color:var(--accentink);border-radius:14px;flex:none}
+#sheet{position:fixed;inset:0;background:var(--bg);z-index:5;overflow:auto;-webkit-overflow-scrolling:touch}
+#sheet .in{max-width:640px;margin:0 auto;padding-block:calc(16px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+.head{display:flex;justify-content:space-between;align-items:center}
+h2{margin:0;font-size:22px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:9px 4px;text-align:right;border-bottom:1px solid var(--panel)}
+th{color:var(--mute);font-weight:500;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.themes button{display:flex;align-items:center;gap:10px;border:2px solid transparent}
+.themes button[aria-pressed="true"]{border-color:var(--accent)}
+.sw{width:22px;height:22px;border-radius:6px}
+.note{color:var(--mute);margin:0;line-height:1.5}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+</head><body>
+<div id="app">
+ <div class="row"><button data-open="scores">Highscores</button><button data-open="stats">Stats</button><button data-open="settings">Settings</button></div>
+ <div class="row" id="sizes"></div>
+ <div class="row">
+  <div class="read"><span>Time</span><b id="time">0.000</b></div>
+  <div class="read"><span>Moves</span><b id="moves">0</b></div>
+  <div class="read"><span>TPS</span><b id="tps">0.00</b></div>
+ </div>
+ <div id="stage"><div id="board" aria-label="Puzzle board"></div></div>
+ <div id="msg" aria-live="polite"></div>
+ <button id="scramble">Scramble</button>
+</div>
+<div id="sheet" hidden><div class="in"><div class="head"><h2 id="stitle"></h2><button id="close">Done</button></div><div id="sbody" style="display:flex;flex-direction:column;gap:12px"></div></div></div>
+<script>
+const $=id=>document.getElementById(id), SIZES=[3,4,5,6,7];
+const THEMES=[["midnight","Midnight","#4f7cff"],["paper","Paper","#2f3947"],["neon","Neon","#ff2bd6"],["forest","Forest","#8fc766"],["ocean","Ocean","#22c1c3"],["candy","Candy","#e8447e"],["wood","Wood","#d9a566"]];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let prefs=Object.assign({size:4,theme:"midnight",anim:true,at:0},load("p15prefs",{}));
+const blank=()=>({reset:0,started:0,solved:0,sumT:0,sumM:0,sumTps:0,bestTps:0,bestMoves:0,top:[],recent:[]});
+const data={};SIZES.forEach(n=>data[n]=Object.assign(blank(),load("p15s"+n,{})));
+
+/* cloud save: private to the viewer */
+let col=null;const busy={},dirty={};
+function merge(a,b){
+ if(a.reset!==b.reset)return a.reset>b.reset?a:b;
+ const base=(b.started>a.started||(b.started===a.started&&b.solved>a.solved))?b:a;
+ const uni=k=>[...new Map([...a[k],...b[k]].map(s=>[s.d,s])).values()];
+ return {...base,top:uni("top").sort((x,y)=>x.t-y.t).slice(0,25),recent:uni("recent").sort((x,y)=>x.d-y.d).slice(-100)};
+}
+async function push(name){
+ if(!col)return;dirty[name]=true;if(busy[name])return;busy[name]=true;
+ try{while(dirty[name]){dirty[name]=false;await col.doc(name).set(name==="prefs"?prefs:data[name.slice(1)])}}catch{}
+ busy[name]=false;
+}
+const saveSize=n=>{keep("p15s"+n,data[n]);push("s"+n)};
+const savePrefs=()=>{prefs.at=Date.now();keep("p15prefs",prefs);push("prefs")};
+(async()=>{try{
+ const [db,user]=await Promise.all([window.claude?.use("db"),window.claude?.use("user")]);
+ if(!db||!user)return;
+ const c=db.collection("data/users/"+await user.id());
+ const [p,...docs]=await Promise.all([c.doc("prefs").get(),...SIZES.map(n=>c.doc("s"+n).get())]);
+ col=c;
+ SIZES.forEach((n,i)=>{if(docs[i].exists)data[n]=merge(data[n],Object.assign(blank(),JSON.parse(JSON.stringify(docs[i].data()))));keep("p15s"+n,data[n]);if(data[n].started||data[n].reset)push("s"+n)});
+ if(p.exists&&p.data().at>prefs.at){const was=prefs.size;prefs={...prefs,...p.data()};keep("p15prefs",prefs);applyPrefs();if(prefs.size!==was&&state!=="running")newBoard()}
+}catch{}})();
+
+/* game */
+let n,cells,gap,els=[],state="free",moves=0,t0=0,elapsed=0,raf=0,side=0;
+const fmt=ms=>{if(ms==null)return"-";const s=ms/1000;return s<60?s.toFixed(3):Math.floor(s/60)+":"+(s%60).toFixed(3).padStart(6,"0")};
+const long=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600);return(h?h+"h ":"")+Math.floor(s%3600/60)+"m "+s%60+"s"};
+const tpsOf=(m,t)=>t>0?m/(t/1000):0;
+function hud(){$("time").textContent=fmt(elapsed);$("moves").textContent=moves;$("tps").textContent=tpsOf(moves,elapsed).toFixed(2)}
+function tick(){elapsed=performance.now()-t0;hud();raf=requestAnimationFrame(tick)}
+function stop(){cancelAnimationFrame(raf)}
+function place(v){const i=cells.indexOf(v);els[v].style.transform=`translate(${(i%n)*100}%,${Math.floor(i/n)*100}%)`}
+function layout(){
+ const s=$("stage");side=Math.floor(Math.min(s.clientWidth,s.clientHeight));
+ const b=$("board");b.style.width=b.style.height=side+"px";
+ const c=(side-4)/n;
+ els.forEach(e=>{if(!e)return;e.style.width=e.style.height=c+"px";e.style.margin="2px";e.firstChild.style.fontSize=c*.4+"px"});
+}
+function reset(){stop();moves=0;elapsed=0;$("msg").textContent="";hud()}
+function newBoard(){
+ n=prefs.size;cells=[...Array(n*n).keys()].map(i=>(i+1)%(n*n));gap=n*n-1;state="free";reset();
+ const b=$("board");b.textContent="";els=[];
+ for(let v=1;v<n*n;v++){const e=document.createElement("div");e.className="tile";const f=document.createElement("div");f.textContent=v;e.append(f);els[v]=e;b.append(e);place(v)}
+ layout();applyPrefs();
+}
+const solved=()=>cells.every((v,i)=>v===(i+1)%(n*n));
+function scramble(){
+ const N=n*n;
+ do{
+  cells=[...Array(N).keys()];
+  for(let i=N-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
+  gap=cells.indexOf(0);
+  /* solvable only if permutation parity matches the gap's distance from the corner */
+  const perm=cells.map(v=>v===0?N-1:v-1),seen=[];let swaps=0;
+  for(let i=0;i<N;i++){if(seen[i])continue;let j=i,len=0;while(!seen[j]){seen[j]=true;j=perm[j];len++}swaps+=len-1}
+  const dist=(n-1-gap%n)+(n-1-Math.floor(gap/n));
+  if(swaps%2!==dist%2){const [a,b]=[...cells.keys()].filter(i=>cells[i]);[cells[a],cells[b]]=[cells[b],cells[a]]}
+ }while(solved());
+ const bd=$("board");bd.classList.remove("anim");
+ for(let v=1;v<N;v++)place(v);
+ bd.offsetWidth;reset();state="ready";applyPrefs();
+}
+function move(i){
+ const gr=Math.floor(gap/n),gc=gap%n,r=Math.floor(i/n),c=i%n;
+ if(i===gap||(r!==gr&&c!==gc))return false;
+ if(state==="ready"){state="running";t0=performance.now();data[n].started++;saveSize(n);tick()}
+ const step=r===gr?(c>gc?1:-1):(r>gr?n:-n);
+ while(gap!==i){const from=gap+step,v=cells[from];cells[gap]=v;cells[from]=0;place(v);gap=from;moves++}
+ if(state==="running"){elapsed=performance.now()-t0;if(solved())finish()}
+ hud();return true;
+}
+function finish(){
+ stop();state="free";const d=data[n],s={t:Math.round(elapsed),m:moves,d:Date.now()},tps=tpsOf(s.m,s.t);
+ const pb=!d.top.length||s.t<d.top[0].t;
+ d.solved++;d.sumT+=s.t;d.sumM+=s.m;d.sumTps+=tps;d.bestTps=Math.max(d.bestTps,tps);
+ d.bestMoves=d.bestMoves?Math.min(d.bestMoves,s.m):s.m;
+ d.top=[...d.top,s].sort((a,b)=>a.t-b.t).slice(0,25);d.recent=[...d.recent,s].slice(-100);
+ saveSize(n);$("msg").textContent=pb?"Solved! New best time":"Solved!";
+}
+
+/* touch: tap a tile in line with the gap, or swipe anywhere */
+let start=null;
+$("board").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ const r=$("board").getBoundingClientRect(),cl=v=>Math.max(0,Math.min(n-1,Math.floor(v/r.width*n)));
+ const i=cl(e.clientY-r.top)*n+cl(e.clientX-r.left);
+ start=move(i)?null:{x:e.clientX,y:e.clientY,id:e.pointerId};
+ try{$("board").setPointerCapture(e.pointerId)}catch{}
+});
+function swipe(dx,dy){
+ const r=Math.floor(gap/n),c=gap%n;
+ if(Math.abs(dx)>Math.abs(dy)){if(dx>0&&c>0)move(gap-1);else if(dx<0&&c<n-1)move(gap+1)}
+ else{if(dy>0&&r>0)move(gap-n);else if(dy<0&&r<n-1)move(gap+n)}
+}
+$("board").addEventListener("pointermove",e=>{
+ if(!start||e.pointerId!==start.id)return;
+ const dx=e.clientX-start.x,dy=e.clientY-start.y;
+ if(Math.hypot(dx,dy)<18)return;
+ start=null;swipe(dx,dy);
+});
+["pointerup","pointercancel"].forEach(t=>$("board").addEventListener(t,()=>start=null));
+addEventListener("keydown",e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k&&$("sheet").hidden){e.preventDefault();swipe(...k)}});
+$("scramble").addEventListener("pointerdown",scramble);
+$("scramble").addEventListener("click",e=>{if(!e.detail)scramble()});
+
+/* menus */
+function applyPrefs(){
+ document.documentElement.dataset.skin=prefs.theme;
+ $("board").classList.toggle("anim",prefs.anim);
+ [...$("sizes").children].forEach(b=>b.setAttribute("aria-pressed",+b.textContent[0]===prefs.size));
+}
+function el(tag,text,parent,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;parent&&parent.append(e);return e}
+function table(rows,head){const t=el("table",null,$("sbody"));[head,...rows].filter(Boolean).forEach((r,i)=>{const tr=el("tr",null,t);r.forEach(c=>el(head&&!i?"th":"td",c,tr))})}
+let view="",tab=4,armed=false;
+function tabs(list){const row=el("div",null,$("sbody"),"row");list.forEach(k=>{const b=el("button",k?k+"x"+k:"All",row);b.setAttribute("aria-pressed",k===tab);b.onclick=()=>{tab=k;armed=false;render()}})}
+const avgLast=(a,k)=>{if(a.length<k)return null;const x=a.slice(-k).map(s=>s.t).sort((p,q)=>p-q).slice(1,-1);return x.reduce((p,q)=>p+q,0)/x.length};
+function render(){
+ const body=$("sbody");body.textContent="";
+ $("stitle").textContent={scores:"Highscores",stats:"Game stats",settings:"Settings"}[view];
+ if(view==="scores"){
+  if(!tab)tab=prefs.size;tabs(SIZES);
+  const top=data[tab].top;
+  if(!top.length)el("p","No solves yet. Scramble a "+tab+"x"+tab+" board and solve it to get on the list.",body,"note");
+  else table(top.map((s,i)=>[i+1+".",fmt(s.t),s.m,tpsOf(s.m,s.t).toFixed(2),new Date(s.d).toLocaleDateString(undefined,{day:"numeric",month:"short"})]),["#","Time","Moves","TPS","Date"]);
+ }
+ if(view==="stats"){
+  tabs([0,...SIZES]);
+  const set=tab?[data[tab]]:SIZES.map(k=>data[k]),sum=k=>set.reduce((a,d)=>a+d[k],0),N=sum("solved");
+  const bm=set.map(d=>d.bestMoves).filter(Boolean),bt=set.map(d=>d.top[0]?.t).filter(x=>x!=null);
+  const rows=[["Games played",sum("started")],["Games solved",N],["Unfinished",sum("started")-N],["Total solve time",long(sum("sumT"))],["Total moves in solves",sum("sumM")],["Average time",N?fmt(sum("sumT")/N):"-"],["Average moves",N?(sum("sumM")/N).toFixed(1):"-"],["Average TPS",N?(sum("sumTps")/N).toFixed(2):"-"],["Best TPS",N?Math.max(...set.map(d=>d.bestTps)).toFixed(2):"-"]];
+  if(tab)rows.push(["Best time",bt.length?fmt(bt[0]):"-"],["Fewest moves",bm.length?bm[0]:"-"],["Average of 5",fmt(avgLast(data[tab].recent,5))],["Average of 12",fmt(avgLast(data[tab].recent,12))],["Average of 100",fmt(avgLast(data[tab].recent,100))]);
+  table(rows);
+  el("p","A game counts as played once you make the first move after scrambling. Averages of 5, 12 and 100 drop your fastest and slowest solve.",body,"note");
+  const b=el("button",armed?"Tap again to erase "+(tab?tab+"x"+tab:"all")+" scores and stats":"Reset "+(tab?tab+"x"+tab:"all")+" stats",body);
+  b.onclick=()=>{if(!armed){armed=true;render();return}armed=false;(tab?[tab]:SIZES).forEach(k=>{data[k]={...blank(),reset:Date.now()};saveSize(k)});render()};
+ }
+ if(view==="settings"){
+  el("b","Tile animations",body);
+  const row=el("div",null,body,"row");
+  [["Animated",true],["Instant",false]].forEach(([l,v])=>{const b=el("button",l,row);b.setAttribute("aria-pressed",prefs.anim===v);b.onclick=()=>{prefs.anim=v;savePrefs();applyPrefs();render()}});
+  el("b","Theme",body);
+  const g=el("div",null,body,"themes");
+  THEMES.forEach(([k,l,c])=>{const b=el("button",null,g);el("span",null,b,"sw").style.background=c;el("span",l,b);b.setAttribute("aria-pressed",prefs.theme===k);b.onclick=()=>{prefs.theme=k;savePrefs();applyPrefs();render()}});
+ }
+}
+document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
+ view=b.dataset.open;tab=prefs.size;armed=false;
+ if(state==="running"){stop();state="free";elapsed=performance.now()-t0;hud();$("msg").textContent="Solve abandoned. Scramble to restart."}
+ $("sheet").hidden=false;$("sheet").scrollTop=0;render();
+});
+$("close").onclick=()=>$("sheet").hidden=true;
+SIZES.forEach(k=>{const b=el("button",k+"x"+k,$("sizes"));b.onclick=()=>{prefs.size=k;savePrefs();newBoard()}});
+newBoard();
+new ResizeObserver(layout).observe($("stage"));
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body></html>

@@ -1,0 +1,17 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p Payload/Puzzle.app
+          xcrun -sdk iphoneos swiftc -parse-as-library -target arm64-apple-ios16.0 App.swift -o Payload/Puzzle.app/Puzzle
+          cp Info.plist index.html Payload/Puzzle.app/
+          cp icon.png Payload/Puzzle.app/AppIcon60x60@3x.png
+          zip -r Puzzle.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Puzzle
+          path: Puzzle.ipa
